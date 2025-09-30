@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <title>Jogo de Corrida</title>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      background-color: #222;
+      font-family: Arial, sans-serif;
+    }
+
+    canvas {
+      display: block;
+      margin: 0 auto;
+      background-color: #555;
+      border: 2px solid #fff;
+    }
+
+    #restartBtn {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      padding: 10px 20px;
+      font-size: 18px;
+      background-color: #28a745;
+      color: white;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      display: none; /* escondido inicialmente */
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas" width="400" height="600"></canvas>
+  <button id="restartBtn">Reiniciar</button>
+
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const restartBtn = document.getElementById('restartBtn');
+
+    const roadWidth = 200;
+    const laneWidth = roadWidth / 3;
+    const roadX = (canvas.width - roadWidth) / 2;
+
+    let player, enemies, score, gameOver, scoreTimer;
+
+    function resetGame() {
+      player = {
+        x: roadX + laneWidth,
+        y: canvas.height - 100,
+        width: 30,
+        height: 50,
+        color: 'blue',
+        speed: 5
+      };
+
+      enemies = [];
+      score = 0;
+      gameOver = false;
+      scoreTimer = 0;
+      restartBtn.style.display = 'none';
+      requestAnimationFrame(gameLoop);
+    }
+
+    function drawRoad() {
+      ctx.fillStyle = '#333';
+      ctx.fillRect(roadX, 0, roadWidth, canvas.height);
+
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 2;
+      for (let i = 1; i < 3; i++) {
+        let x = roadX + i * laneWidth;
+        ctx.setLineDash([20, 20]);
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, canvas.height);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+    }
+
+    function drawCar(car) {
+      ctx.fillStyle = car.color;
+      ctx.fillRect(car.x, car.y, car.width, car.height);
+    }
+
+    function spawnEnemy() {
+      if (gameOver) return;
+
+      const lane = Math.floor(Math.random() * 3);
+      const x = roadX + lane * laneWidth + (laneWidth - 30) / 2;
+      enemies.push({
+        x: x,
+        y: -60,
+        width: 30,
+        height: 50,
+        color: 'red',
+        speed: 4 + Math.random() * 2
+      });
+    }
+
+    function updateEnemies() {
+      enemies.forEach(enemy => {
+        enemy.y += enemy.speed;
+
+        if (
+          player.x < enemy.x + enemy.width &&
+          player.x + player.width > enemy.x &&
+          player.y < enemy.y + enemy.height &&
+          player.y + player.height > enemy.y
+        ) {
+          gameOver = true;
+          saveScore(score);
+        }
+      });
+
+      enemies = enemies.filter(e => e.y < canvas.height);
+    }
+
+    function drawScore() {
+      ctx.fillStyle = 'white';
+      ctx.font = '20px Arial';
+      ctx.fillText('Pontos: ' + score, 10, 30);
+    }
+
+    function drawRanking() {
+      const topScores = getTopScores();
+      ctx.fillStyle = 'white';
+      ctx.font = '20px Arial';
+      ctx.fillText('Ranking:', 140, 360);
+
+      topScores.forEach((entry, index) => {
+        ctx.fillText(`${index + 1}. ${entry.score}`, 160, 390 + index * 25);
+      });
+    }
+
+    function gameLoop() {
+      if (gameOver) {
+        ctx.fillStyle = 'black';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = 'white';
+        ctx.font = '36px Arial';
+        ctx.fillText('Game Over', 120, 280);
+        ctx.font = '20px Arial';
+        ctx.fillText('Pontuação: ' + score, 140, 320);
+
+        drawRanking();
+
+        restartBtn.style.display = 'block';
+        return;
+      }
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      drawRoad();
+      drawCar(player);
+      enemies.forEach(drawCar);
+      drawScore();
+
+      updateEnemies();
+
+      // Aumenta a pontuação a cada 30 frames (~0.5s)
+      scoreTimer++;
+      if (scoreTimer >= 30) {
+        score++;
+        scoreTimer = 0;
+      }
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    // Controles do jogador
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft' && player.x > roadX) {
+        player.x -= laneWidth;
+      }
+      if (e.key === 'ArrowRight' && player.x < roadX + 2 * laneWidth) {
+        player.x += laneWidth;
+      }
+    });
+
+    restartBtn.addEventListener('click', resetGame);
+
+    // Ranking - salvar e recuperar do localStorage
+    function saveScore(newScore) {
+      let scores = JSON.parse(localStorage.getItem('ranking')) || [];
+      scores.push({ score: newScore });
+      scores.sort((a, b) => b.score - a.score);
+      scores = scores.slice(0, 5);
+      localStorage.setItem('ranking', JSON.stringify(scores));
+    }
+
+    function getTopScores() {
+      return JSON.parse(localStorage.getItem('ranking')) || [];
+    }
+
+    // Início do jogo
+    setInterval(spawnEnemy, 1000);
+    resetGame();
+  </script>
+</body>
+</html>
